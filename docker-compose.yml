@@ -5,20 +5,21 @@ services:
       dockerfile: Dockerfile
     container_name: fastapi-backend
     ports:
-      - "8000:8000"
+      - '8000:8000'
     volumes:
-      - sqlite_data:/database/
+      # - sqlite_data:/database
+      - ./data:/app/database
       - ./backend:/app
     environment:
-      - DATABASE_URL=sqlite:///database/alarm_filter.db
-  
+      - DATABASE_URL=sqlite:////app/database/alarm_filter.db
+
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: react-frontend
     ports:
-      - "5173:5173"
+      - '5173:5173'
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -27,5 +28,7 @@ services:
       - VITE_API_URL=http://localhost:8000
     depends_on:
       - backend
-volumes:
-    sqlite_data:
+
+# volumes:
+#   # sqlite_data:
+#   ./data:
