@@ -24,6 +24,8 @@ coverage/
 # ==================================
 venv/
 .venv/
+.myenv
+myenv/
 __pycache__/
 *.pyc
 .pytest_cache/
