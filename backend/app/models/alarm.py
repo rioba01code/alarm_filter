@@ -2,7 +2,7 @@ from sqlalchemy.orm import declarative_base
 from sqlalchemy import Column
 from sqlalchemy import Integer
 from sqlalchemy import String
-from sqlalchemy import Index
+from sqlalchemy import Index, text
 
 Base = declarative_base()
 
@@ -47,11 +47,11 @@ class AlarmStaging(Base):
     severity = Column(String)
     priority = Column(String)
     category = Column(String)
-    asserted_team = Column(String)
+    assigned_team = Column(String)
     status = Column(String)
 
     # poller state: 0 for pending, 1 for processed, 2 for failed or filtered
-    processed = Column(Integer, default=0, nullable=False)
+    processed = Column(Integer, default=0, server_default=text("0"), nullable=False)
 
     # partial index to keep odbc inserts fast, poller queries instant
     __table_args__ = (

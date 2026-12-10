@@ -1,4 +1,22 @@
 services:
+  db:
+    image: postgres:19-alpine
+    container_name: postgres-alarm-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: alarm_filter_user
+      POSTGRES_PASSWORD: postgres_pass
+      POSTGRES_DB: alarm_filter
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U alarm_filter_user -d alarm_filter']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   backend:
     build:
       context: ./backend
@@ -8,10 +26,14 @@ services:
       - '8000:8000'
     volumes:
       # - sqlite_data:/database
-      - ./data:/app/database
+      # - ./data:/app/database
       - ./backend:/app
     environment:
-      - DATABASE_URL=sqlite:////app/database/alarm_filter.db
+      # - DATABASE_URL=sqlite:////app/database/alarm_filter.db
+      - DATABASE_URL=postgresql+psycopg://alarm_filter_user:postgres_pass@db:5432/alarm_filter
+    depends_on:
+      db:
+        condition: service_healthy
 
   frontend:
     build:
@@ -29,6 +51,7 @@ services:
     depends_on:
       - backend
 
-# volumes:
+volumes:
+  postgres_data:
 #   # sqlite_data:
 #   ./data:

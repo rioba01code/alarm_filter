@@ -59,7 +59,7 @@ class AlarmRepository:
                 return 0  # No more records to process
 
             for record in staged_rows:
-                # Process the record (e.g., insert into the main alarms table)
+                # Process the record and insert into the main alarms table)
                 filtered_alarm = Alarm(
                     staging_id=record.id,
                     timestamp=record.timestamp,
@@ -70,7 +70,7 @@ class AlarmRepository:
                     severity=record.severity,
                     priority=record.priority,
                     category=record.category,
-                    assigned_team=record.asserted_team,
+                    assigned_team=record.assigned_team,
                     status=record.status,
                 )
                 db.add(filtered_alarm)
