@@ -1,0 +1,16 @@
+timestamp,station,feeder,device,alarm,severity,priority,category,assigned_team,status
+13/8/2026  8:01:13 AM,Substation Alpha,FDR-101,CB-101A,Overcurrent Trip Phase A,Critical,P1,Protection,Protection & Control,Active
+13/8/2026  8:01:15 AM,Substation Alpha,FDR-101,CB-101A,Breaker Open,High,P1,Switchgear,Field Operations,Active
+13/8/2026  8:02:03 AM,Substation Alpha,FDR-102,XFMR-T1,Winding Temperature High,High,P2,Transformer,Substation Maintenance,Active
+13/8/2026  8:03:45 AM,Substation Beta,FDR-201,RTU-02,Communication Link Down,Medium,P2,Comms,SCADA Telecoms,Active
+13/8/2026  8:04:10 AM,Substation Beta,FDR-201,RTU-02,Communication Link Down,Medium,P2,Comms,SCADA Telecoms,Active
+13/8/2026  8:04:14 AM,Substation Beta,FDR-201,RTU-02,Communication Link Restored,Low,P4,Comms,SCADA Telecoms,Cleared
+13/8/2026  8:04:18 AM,Substation Beta,FDR-201,RTU-02,Communication Link Down,Medium,P2,Comms,SCADA Telecoms,Active
+13/8/2026  8:05:30 AM,Substation Gamma,FDR-301,CAP-BANK-1,Capacitor Bank Switched On,Info,P4,Voltage Control,Grid Control,Acknowledged
+13/8/2026  8:07:22 AM,Substation Gamma,FDR-302,RELAY-302,Earth Fault Pickup,Critical,P1,Protection,Protection & Control,Active
+13/8/2026  8:09:05 AM,Substation Delta,FDR-401,BAT-CHG-01,DC Battery Charger AC Fail,High,P2,Auxiliary Power,Substation Maintenance,Active
+13/8/2026  8:11:40 AM,Substation Delta,FDR-402,CB-402B,SF6 Gas Pressure Low Stage 1,Medium,P3,Switchgear,Field Operations,Active
+13/8/2026  8:14:19 AM,Substation Alpha,FDR-103,METER-103,Busbar Undervoltage,High,P1,Voltage Control,Grid Control,Active
+13/8/2026  8:15:02 AM,Substation Alpha,FDR-101,CB-101A,Breaker Closed,Info,P4,Switchgear,Field Operations,Cleared
+13/8/2026  8:18:55 AM,Substation Epsilon,FDR-501,XFMR-T2,Buchholz Gas Surge Trip,Critical,P1,Protection,Protection & Control,Active
+13/8/2026  8:20:33 AM,Substation Epsilon,FDR-502,OLTC-02,Tap Changer Motor Drive Fault,Medium,P3,Transformer,Substation Maintenance,Active
