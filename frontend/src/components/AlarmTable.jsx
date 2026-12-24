@@ -1,240 +1,227 @@
+
+import { useMemo, useState } from "react";
+import AlarmTable from "../components/AlarmTable";
 import { useDashboard } from "../context/DashboardContext";
 
-function priorityColor(priority) {
+function getValue(record, names, fallback = "") {
+  if (!record) return fallback;
 
-  switch (priority) {
+  for (const name of names) {
+    const key = Object.keys(record).find(
+      (item) => item.toLowerCase() === name.toLowerCase()
+    );
 
-    case "Critical":
-      return "bg-red-100 text-red-700";
-
-    case "Major":
-      return "bg-orange-100 text-orange-700";
-
-    case "Minor":
-      return "bg-yellow-100 text-yellow-700";
-
-    case "Warning":
-      return "bg-blue-100 text-blue-700";
-
-    default:
-      return "bg-gray-100 text-gray-700";
-
+    if (
+      key &&
+      record[key] !== undefined &&
+      record[key] !== null
+    ) {
+      return record[key];
+    }
   }
 
+  return fallback;
 }
 
-function statusColor(status) {
-
-  return status === "Acknowledged"
-
-    ? "text-green-600"
-
-    : "text-red-600";
-
+function StatCard({ title, value, color }) {
+  return (
+    <div className="bg-white rounded-xl shadow-md p-5">
+      <p className="text-gray-500 text-sm">{title}</p>
+      <h2 className={`text-3xl font-bold ${color}`}>
+        {value}
+      </h2>
+    </div>
+  );
 }
 
-export default function AlarmTable() {
-
+export default function Alarms() {
   const { dashboard } = useDashboard();
 
-  const alarms = dashboard?.alarmTable || [];
+  const alarms = Array.isArray(dashboard?.alarms)
+    ? dashboard.alarms
+    : Array.isArray(dashboard?.alarmTable)
+      ? dashboard.alarmTable
+      : [];
+
+  const [search, setSearch] = useState("");
+  const [priority, setPriority] = useState("All Priorities");
+  const [station, setStation] = useState("All Substations");
+
+  const stations = useMemo(() => {
+    return [
+      ...new Set(
+        alarms
+          .map((alarm) =>
+            getValue(alarm, ["Station", "station"])
+          )
+          .filter(Boolean)
+      ),
+    ].sort();
+  }, [alarms]);
+
+  const priorityCount = (name) =>
+    alarms.filter(
+      (alarm) =>
+        String(
+          getValue(alarm, [
+            "Priority",
+            "priority",
+            "Severity",
+            "severity",
+          ])
+        ).toLowerCase() === name.toLowerCase()
+    ).length;
+
+  const activeCount = alarms.filter((alarm) => {
+    const status = String(
+      getValue(alarm, ["Status", "status"], "Open")
+    ).toLowerCase();
+
+    return !status.includes("resolved") && !status.includes("closed");
+  }).length;
 
   return (
+    <div className="space-y-6">
 
-    <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+      <div>
+        <h1 className="text-3xl font-bold">
+          Processed Alarm Monitoring
+        </h1>
 
-      {/* ============================================ */}
-      {/* Header */}
-      {/* ============================================ */}
+        <p className="text-gray-500 mt-1">
+          Search, filter and review alarm records processed from uploaded
+          SCADA historian files.
+        </p>
+      </div>
 
-      <div className="flex justify-between items-center p-5 border-b">
-
-        <div>
-
-          <h2 className="text-xl font-bold">
-
-            Live Alarm List
-
-          </h2>
-
-          <p className="text-sm text-gray-500">
-
-            Latest processed alarms from the SCADA platform.
-
-          </p>
-
+      {!dashboard && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-blue-800">
+          No dataset loaded. Upload a historian alarm file from the Dashboard
+          to begin monitoring processed records.
         </div>
+      )}
 
-        <div className="text-sm text-gray-500">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
 
-          {alarms.length} alarms
+        <StatCard
+          title="Total Records"
+          value={alarms.length}
+          color="text-blue-600"
+        />
 
-        </div>
+        <StatCard
+          title="Active / Open"
+          value={activeCount}
+          color="text-red-600"
+        />
+
+        <StatCard
+          title="Critical"
+          value={priorityCount("Critical")}
+          color="text-red-700"
+        />
+
+        <StatCard
+          title="Major"
+          value={priorityCount("Major")}
+          color="text-orange-600"
+        />
 
       </div>
 
-      {/* ============================================ */}
-      {/* Empty State */}
-      {/* ============================================ */}
-
-      {
-
-        alarms.length === 0 && (
-
-          <div className="text-center py-16 text-gray-400">
-
-            Upload a SCADA alarm file to display alarms.
-
-          </div>
-
-        )
-
-      }
-
-      {/* ============================================ */}
-      {/* Alarm Table */}
-      {/* ============================================ */}
-
-      {
-
-        alarms.length > 0 && (
-
-          <div className="overflow-x-auto">
-
-            <table className="min-w-full">
-
-              <thead className="bg-gray-100">
-
-                <tr>
-
-                  <th className="text-left p-4">Time</th>
-
-                  <th className="text-left p-4">Station</th>
-
-                  <th className="text-left p-4">Device</th>
-
-                  <th className="text-left p-4">Alarm</th>
-
-                  <th className="text-left p-4">Priority</th>
-
-                  <th className="text-left p-4">Category</th>
-
-                  <th className="text-left p-4">Assigned Team</th>
-
-                  <th className="text-left p-4">Status</th>
-
-                  <th className="text-left p-4">Suppressed</th>
-
-                </tr>
-
-              </thead>
-
-              <tbody>
-
-                {
-
-                  alarms.map((alarm, index) => (
-
-                    <tr
-
-                      key={index}
-
-                      className="border-b hover:bg-green-50 transition"
-
-                    >
-
-                      <td className="p-4">
-
-                        {alarm.Timestamp}
-
-                      </td>
-
-                      <td className="p-4">
-
-                        {alarm.Station}
-
-                      </td>
-
-                      <td className="p-4">
-
-                        {alarm.Device}
-
-                      </td>
-
-                      <td className="p-4">
-
-                        {alarm.Alarm}
-
-                      </td>
-
-                      <td className="p-4">
-
-                        <span
-
-                          className={`px-3 py-1 rounded-full text-sm font-semibold ${priorityColor(alarm.Priority)}`}
-
-                        >
-
-                          {alarm.Priority}
-
-                        </span>
-
-                      </td>
-
-                      <td className="p-4">
-
-                        {alarm.Category}
-
-                      </td>
-
-                      <td className="p-4">
-
-                        {alarm["Assigned Team"]}
-
-                      </td>
-
-                      <td
-
-                        className={`p-4 font-semibold ${statusColor(alarm.Status)}`}
-
-                      >
-
-                        {alarm.Status}
-
-                      </td>
-
-                      <td className="p-4">
-
-                        {
-
-                          alarm.Suppressed
-
-                            ? "✅"
-
-                            : "—"
-
-                        }
-
-                      </td>
-
-                    </tr>
-
-                  ))
-
-                }
-
-              </tbody>
-
-            </table>
-
-          </div>
-
-        )
-
-      }
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+        <StatCard
+          title="Minor"
+          value={priorityCount("Minor")}
+          color="text-yellow-600"
+        />
+
+        <StatCard
+          title="Warning"
+          value={priorityCount("Warning")}
+          color="text-blue-600"
+        />
+
+        <StatCard
+          title="Other / Unclassified"
+          value={
+            alarms.length -
+            priorityCount("Critical") -
+            priorityCount("Major") -
+            priorityCount("Minor") -
+            priorityCount("Warning")
+          }
+          color="text-gray-600"
+        />
+
+      </div>
+
+      <div className="bg-white rounded-xl shadow-md p-5">
+
+        <h2 className="font-bold text-lg mb-4">
+          Alarm Filters
+        </h2>
+
+        <div className="grid md:grid-cols-3 gap-4">
+
+          <input
+            type="text"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search equipment or alarm..."
+            className="border rounded-lg p-3 w-full"
+          />
+
+          <select
+            value={priority}
+            onChange={(event) => setPriority(event.target.value)}
+            className="border rounded-lg p-3 w-full"
+          >
+            <option>All Priorities</option>
+            <option>Critical</option>
+            <option>Major</option>
+            <option>Minor</option>
+            <option>Warning</option>
+          </select>
+
+          <select
+            value={station}
+            onChange={(event) => setStation(event.target.value)}
+            className="border rounded-lg p-3 w-full"
+          >
+            <option>All Substations</option>
+
+            {stations.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+
+        </div>
+
+        <button
+          onClick={() => {
+            setSearch("");
+            setPriority("All Priorities");
+            setStation("All Substations");
+          }}
+          className="mt-4 px-5 py-2 border rounded-lg text-gray-700 hover:bg-gray-100"
+        >
+          Clear Filters
+        </button>
+
+      </div>
+
+      <AlarmTable
+        filters={{
+          search,
+          priority,
+          station,
+        }}
+      />
 
     </div>
-
   );
-
 }

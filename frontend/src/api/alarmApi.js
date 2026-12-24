@@ -1,26 +1,35 @@
+
 import api from "./axios";
 
 export const uploadAlarmFile = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
 
-    const formData = new FormData();
+  const response = await api.post("/alarms/upload", formData, {
+    params: {
+      include_alarms: true,
+      include_details: true,
+    },
+  });
 
-    formData.append("file", file);
+  if (!response.data?.success || !response.data?.dashboard) {
+    throw new Error("The backend did not return a valid dashboard.");
+  }
 
-    const response = await api.post(
+  return response.data.dashboard;
+};
 
-        "/alarms/upload",
+export const getBackendHealth = async () => {
+  const response = await api.get("/health");
+  return response.data;
+};
 
-        formData,
+export const getEngineers = async (adminToken) => {
+  const response = await api.get("/admin/engineers", {
+    headers: { "X-Admin-Token": adminToken },
+  });
 
-        {
-            headers: {
-                "Content-Type": "multipart/form-data"
-            }
-        }
+  const data = response.data;
 
-    );
-
-    // Return ONLY the processed dashboard
-    return response.data.dashboard;
-
+  return Array.isArray(data) ? data : data.engineers || [];
 };

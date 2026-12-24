@@ -1,34 +1,92 @@
+
 from pathlib import Path
 
+import pandas as pd
+
+from app.services.engines.column_mapper import ColumnMapper
 from app.services.historian.csv_loader import CSVLoader
 from app.services.historian.excel_loader import ExcelLoader
+from app.services.historian.soe_parser import SOEParser
 
 
 class HistorianLoader:
+    """
+    Load and normalize SCADA historian files.
+
+    Supported:
+      - Standard structured alarm datasets
+      - KPLC Time/text SOE exports, including extra metadata columns
+      - Structured datasets with recognized column aliases
+
+    Uploaded files are parsed in memory. This loader does not
+    persist alarm records to the application database.
+    """
 
     SUPPORTED_FORMATS = {
-
         ".csv": CSVLoader,
-
         ".xlsx": ExcelLoader,
-
-        ".xls": ExcelLoader
-
+        ".xls": ExcelLoader,
     }
 
     @classmethod
     def load(cls, filename, contents):
-
         extension = Path(filename).suffix.lower()
-
         loader = cls.SUPPORTED_FORMATS.get(extension)
 
         if loader is None:
-
-            raise Exception(
-
+            raise ValueError(
                 f"Unsupported file format: {extension}"
-
             )
 
-        return loader.read(contents)
+        df = loader.read(contents)
+
+        if not isinstance(df, pd.DataFrame):
+            raise ValueError(
+                "File loader did not return a DataFrame."
+            )
+
+        if df.empty:
+            raise ValueError(
+                "Uploaded historian file contains no records."
+            )
+
+        df = df.copy()
+        df.columns = [
+            str(column).strip()
+            for column in df.columns
+        ]
+
+        if df.columns.duplicated().any():
+            raise ValueError(
+                "Uploaded file contains duplicate column names."
+            )
+
+        column_names = {
+            column.casefold()
+            for column in df.columns
+        }
+
+        required = SOEParser.REQUIRED_COLUMNS
+
+        # Prefer an already-structured alarm dataset when its
+        # required canonical columns are present.
+        if required.issubset(set(df.columns)):
+            return SOEParser.normalize(df)
+
+        # Recognize KPLC SOE exports even when they contain
+        # additional metadata columns beyond Time and text.
+        if {"time", "text"}.issubset(column_names):
+            return SOEParser.normalize(df)
+
+        # Normalize structured datasets with alternative aliases.
+        df = ColumnMapper.normalize(df)
+
+        if not required.issubset(set(df.columns)):
+            missing = sorted(required - set(df.columns))
+
+            raise ValueError(
+                "Unsupported structured alarm dataset. "
+                "Missing fields: " + ", ".join(missing)
+            )
+
+        return SOEParser.normalize(df)

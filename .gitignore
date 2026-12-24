@@ -10,7 +10,7 @@ Desktop.ini
 # ==================================
 .env
 .env.*
-
+!.env.example
 # ==================================
 # Node.js
 # ==================================
@@ -63,3 +63,21 @@ checkpoints/
 uploads/
 exports/
 *.tmp
+# ==================================
+# Machine Learning Models
+# ==================================
+*.pth
+*.pt
+*.onnx
+# Local databases and backups
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.backup
+*.bak
+backend/pentasense_response.json
+backend/pentasense_light_response.json
+backend/dc_alarm_test.csv
+backend/app/data/engineers.json
+backend/database/*.db
