@@ -1,11 +1,20 @@
+
+from dotenv import load_dotenv
+
+# Load environment variables before importing application routes.
+load_dotenv()
+
 import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
+from app.api.engineer_routes import router as engineer_router
 from app.database.connection import engine
 from app.models.alarm import Base
+from app.models.engineer import Engineer  # Registers the engineer table
+
 from app.database.alarm_repository import AlarmRepository
 
 POLL_INTERVAL_SECONDS = 1.0
@@ -44,10 +53,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# =====================================================
-# CORS Configuration
-# =====================================================
-
 origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -64,15 +69,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# =====================================================
-# API Routes
-# =====================================================
-
+# Preserve the existing alarm-processing API.
 app.include_router(router)
 
-# =====================================================
-# Root Endpoint
-# =====================================================
+# Add the protected engineer-administration API.
+app.include_router(engineer_router)
+
+
+@app.on_event("startup")
+def initialize_database_tables():
+    """Create missing tables without dropping existing database tables."""
+    Base.metadata.create_all(bind=engine)
+
 
 
 @app.get("/")
@@ -84,10 +92,6 @@ async def home():
         "message": "Backend is online.",
     }
 
-
-# =====================================================
-# Health Check
-# =====================================================
 
 
 @app.get("/health")

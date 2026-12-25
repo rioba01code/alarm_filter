@@ -1,8 +1,9 @@
+
 import {
   Bell,
   AlertTriangle,
   ShieldAlert,
-  Activity
+  Activity,
 } from "lucide-react";
 
 import UploadAlarm from "../components/UploadAlarm";
@@ -16,298 +17,220 @@ import Footer from "../components/Footer";
 
 import { useDashboard } from "../context/DashboardContext";
 
+function readField(record, names) {
+  if (!record || typeof record !== "object") return undefined;
+
+  for (const name of names) {
+    const key = Object.keys(record).find(
+      (item) => item.toLowerCase() === name.toLowerCase()
+    );
+
+    if (key && record[key] !== undefined && record[key] !== null) {
+      return record[key];
+    }
+  }
+
+  return undefined;
+}
+
+function isCritical(alarm) {
+  const priority = readField(alarm, ["priority", "severity", "alarm_priority"]);
+  return String(priority || "").toLowerCase() === "critical";
+}
+
 export default function Dashboard() {
+  const { dashboard, loading, error } = useDashboard();
 
-  const {
+  const alarms = Array.isArray(dashboard?.alarms)
+    ? dashboard.alarms
+    : [];
 
-    dashboard,
+  const incidents = Array.isArray(dashboard?.incidents)
+    ? dashboard.incidents
+    : [];
 
-    loading,
+  const backendSummary = dashboard?.summary || {};
 
-    error
+  const totalAlarms =
+    backendSummary.totalAlarms ?? alarms.length;
 
-  } = useDashboard();
+  const criticalAlarms =
+    backendSummary.critical ??
+    alarms.filter(isCritical).length;
 
-  const summary = dashboard?.summary || {};
+  const incidentCount =
+    backendSummary.incidents ??
+    (Array.isArray(dashboard?.incidents)
+      ? incidents.length
+      : null);
+
+  const alarmFloods =
+    backendSummary.alarmFloods ??
+    backendSummary.alarm_floods ??
+    null;
+
+  const routing = dashboard?.notification_routing;
+
+  const processingTime =
+    backendSummary.processingTime ??
+    backendSummary.processing_time;
 
   return (
-
     <div className="space-y-6">
 
-      {/* ================================================= */}
-      {/* Dashboard Header */}
-      {/* ================================================= */}
-
       <div>
-
         <h1 className="text-3xl font-bold">
-
           SCADA Alarm Intelligence Platform
-
         </h1>
 
         <p className="text-gray-500 mt-1">
-
-          Intelligent alarm filtering, correlation, incident management and operational decision support.
-
+          Intelligent alarm filtering, correlation, incident management
+          and operational decision support.
         </p>
-
       </div>
-
-      {/* ================================================= */}
-      {/* Upload */}
-      {/* ================================================= */}
 
       <UploadAlarm />
 
-      {/* ================================================= */}
-      {/* Loading */}
-      {/* ================================================= */}
+      {loading && (
+        <div className="bg-blue-100 border border-blue-300 rounded-lg p-4 text-blue-800">
+          Processing SCADA alarms. Please wait...
+        </div>
+      )}
 
-      {
+      {error && (
+        <div className="bg-red-100 border border-red-300 rounded-lg p-4 text-red-700">
+          {error}
+        </div>
+      )}
 
-        loading && (
-
-          <div className="bg-blue-100 border border-blue-300 rounded-lg p-4">
-
-            Processing SCADA alarms...
-
-          </div>
-
-        )
-
-      }
-
-      {/* ================================================= */}
-      {/* Error */}
-      {/* ================================================= */}
-
-      {
-
-        error && (
-
-          <div className="bg-red-100 border border-red-300 rounded-lg p-4 text-red-700">
-
-            {error}
-
-          </div>
-
-        )
-
-      }
-
-      {/* ================================================= */}
-      {/* KPI Cards */}
-      {/* ================================================= */}
+      {!dashboard && !loading && (
+        <div className="bg-gray-50 border rounded-lg p-5 text-gray-600">
+          No alarm dataset has been processed yet. Upload a SCADA alarm
+          file to populate the dashboard with actual backend results.
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
 
         <KPICard
-
           title="Total Alarms"
-
-          value={summary.totalAlarms ?? 0}
-
+          value={totalAlarms}
           subtitle="Processed alarms"
-
           color="text-blue-600"
-
           icon={<Bell className="text-blue-600" />}
-
         />
 
         <KPICard
-
           title="Critical"
-
-          value={summary.critical ?? 0}
-
-          subtitle="Immediate attention required"
-
+          value={criticalAlarms}
+          subtitle="Critical-priority alarms"
           color="text-red-700"
-
           icon={<AlertTriangle className="text-red-700" />}
-
         />
 
         <KPICard
-
           title="Incidents"
-
-          value={summary.incidents ?? 0}
-
+          value={incidentCount ?? "—"}
           subtitle="Generated incidents"
-
           color="text-orange-600"
-
           icon={<ShieldAlert className="text-orange-600" />}
-
         />
 
         <KPICard
-
           title="Alarm Floods"
-
-          value={summary.alarmFloods ?? 0}
-
-          subtitle="Flood events detected"
-
+          value={alarmFloods ?? "—"}
+          subtitle={
+            alarmFloods === null
+              ? "Not reported by the backend"
+              : "Detected flood events"
+          }
           color="text-purple-600"
-
           icon={<Activity className="text-purple-600" />}
-
         />
 
       </div>
 
-      {/* ================================================= */}
-      {/* Charts */}
-      {/* ================================================= */}
-
       <div className="grid xl:grid-cols-3 gap-6">
-
         <div className="xl:col-span-2">
-
           <TrendChart />
-
         </div>
 
         <PriorityChart />
-
       </div>
-
-      {/* ================================================= */}
-      {/* System Health */}
-      {/* ================================================= */}
 
       <div className="grid xl:grid-cols-3 gap-6">
 
         <div className="bg-white rounded-2xl shadow-md p-6">
-
           <h2 className="text-xl font-bold mb-5">
-
-            System Health
-
+            Processing & Routing Status
           </h2>
 
           <div className="space-y-4">
 
-            <div className="flex justify-between">
-
-              <span>SCADA Server</span>
-
-              <span className="text-green-600 font-semibold">
-
-                ● Online
-
+            <div className="flex justify-between gap-4">
+              <span>Backend processing</span>
+              <span className={dashboard ? "text-green-600 font-semibold" : "text-gray-500"}>
+                {dashboard ? "Completed" : "Awaiting upload"}
               </span>
-
             </div>
 
-            <div className="flex justify-between">
-
-              <span>Historian</span>
-
-              <span className="text-green-600 font-semibold">
-
-                ● Connected
-
-              </span>
-
+            <div className="flex justify-between gap-4">
+              <span>Alarm records</span>
+              <span className="font-semibold">{alarms.length}</span>
             </div>
 
-            <div className="flex justify-between">
-
-              <span>Database</span>
-
-              <span className="text-green-600 font-semibold">
-
-                ● Connected
-
+            <div className="flex justify-between gap-4">
+              <span>Routing mode</span>
+              <span className="font-semibold">
+                {routing?.mode ?? "—"}
               </span>
-
             </div>
 
-            <div className="flex justify-between">
-
-              <span>Communication</span>
-
-              <span className="text-green-600 font-semibold">
-
-                ● Healthy
-
+            <div className="flex justify-between gap-4">
+              <span>Eligible routes</span>
+              <span className="font-semibold">
+                {routing?.eligible_routes ?? routing?.eligibleRoutes ?? "—"}
               </span>
-
             </div>
 
-            <div className="flex justify-between">
-
-              <span>AI Engine</span>
-
-              <span className="text-green-600 font-semibold">
-
-                ● Running
-
+            <div className="flex justify-between gap-4">
+              <span>Notifications sent</span>
+              <span className="font-semibold">
+                {routing?.notifications_sent ?? routing?.notificationsSent ?? "—"}
               </span>
-
             </div>
 
-            <div className="flex justify-between">
-
-              <span>API Status</span>
-
-              <span className="text-green-600 font-semibold">
-
-                ● Active
-
+            <div className="flex justify-between gap-4">
+              <span>Processing time</span>
+              <span className="font-semibold">
+                {processingTime !== undefined
+                  ? `${processingTime} s`
+                  : "—"}
               </span>
-
-            </div>
-
-            <div className="flex justify-between">
-
-              <span>Processing Time</span>
-
-              <span>
-
-                {summary.processingTime ?? "--"} s
-
-              </span>
-
             </div>
 
           </div>
 
+          {routing?.mode === "dry_run" && (
+            <p className="mt-5 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+              Dry-run routing is active. Eligible recipients can be evaluated,
+              but email notifications are not being sent.
+            </p>
+          )}
         </div>
 
         <div className="xl:col-span-2">
-
           <NotificationPanel />
-
         </div>
 
       </div>
 
-      {/* ================================================= */}
-      {/* Alarm Table */}
-      {/* ================================================= */}
-
       <AlarmTable />
 
-      {/* ================================================= */}
-      {/* AI Recommendations */}
-      {/* ================================================= */}
-
       <AIRecommendation />
-
-      {/* ================================================= */}
-      {/* Footer */}
-      {/* ================================================= */}
 
       <Footer />
 
     </div>
-
   );
-
 }
