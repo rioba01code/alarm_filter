@@ -1,23 +1,17 @@
-from pathlib import Path
-
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-DATABASE_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "database"
-    / "alarm_filter.db"
-)
+# from sqlalchemy.engine import Engine
 
-DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://alarm_filter_user:postgres_pass@db:5432/alarm_filter",
+)
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False}
+    pool_pre_ping=True,
 )
 
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine
-)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
