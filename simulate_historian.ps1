@@ -1,7 +1,7 @@
 # =========================================================
 # Configuration
 # =========================================================
-$DsnName = "AlarmFilterStagingDSN"   # Replace with your Windows System DSN name
+$DsnName = "AlarmFilterStagingDSN"   # Windows System DSN name
 $CsvPath = ".\scada_alarm_staging_sample.csv"
 $DelayMs = 500                       # 500ms = normal stream, 10ms = burst test
 $UseLiveTimestamps = $true
