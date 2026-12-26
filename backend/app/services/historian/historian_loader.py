@@ -16,6 +16,7 @@ database_conf = os.getenv(
     "postgresql://alarm_filter_user:postgres_pass@db:5432/alarm_filter",
 )
 
+
 class HistorianLoader:
     """
     Load and normalize SCADA historian files.
@@ -38,14 +39,31 @@ class HistorianLoader:
 
     @classmethod
     def load(cls, filename, contents):
-        extension = Path(filename).suffix.lower()
-        loader = cls.SUPPORTED_FORMATS.get(extension)
+        loader_mode = os.getenv("LOADER", "").strip().lower()
+        if loader_mode == "db":
+            loader = PostgreSQLLoader
+        else:
+            extension = Path(filename).suffix.lower()
+            loader = cls.SUPPORTED_FORMATS.get(extension)
+            if loader is None:
+                raise ValueError(f"Unsupported file format: {extension}")
 
-        if loader is None:
-            raise ValueError(f"Unsupported file format: {extension}")
-        
         if loader is PostgreSQLLoader:
-            df = loader.read(database_conf, table="alarms_table")
+            db_url = (
+                contents if isinstance(contents, str) and contents else database_conf
+            )
+            target_table = os.getenv("HISTORIAN_TABLE", "alarms")
+            df = loader.read(db_url, table=target_table)
+
+            # map staging table columns (timestamp, info)
+            rename_map = {}
+            for col in df.columns:
+                if col.casefold() == "timestamp":
+                    rename_map[col] = "time"
+                elif col.casefold() == "info":
+                    rename_map[col] = "text"
+            if rename_map:
+                df = df.rename(columns=rename_map)
 
         else:
             df = loader.read(contents)
