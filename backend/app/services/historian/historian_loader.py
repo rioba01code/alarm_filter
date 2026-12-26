@@ -1,13 +1,20 @@
-
 from pathlib import Path
 
+
 import pandas as pd
+import os
+
 
 from app.services.engines.column_mapper import ColumnMapper
 from app.services.historian.csv_loader import CSVLoader
 from app.services.historian.excel_loader import ExcelLoader
 from app.services.historian.soe_parser import SOEParser
+from app.services.historian.postgresql_loader import PostgreSQLLoader
 
+database_conf = os.getenv(
+    "DATABASE_URL",
+    "postgresql://alarm_filter_user:postgres_pass@db:5432/alarm_filter",
+)
 
 class HistorianLoader:
     """
@@ -26,6 +33,7 @@ class HistorianLoader:
         ".csv": CSVLoader,
         ".xlsx": ExcelLoader,
         ".xls": ExcelLoader,
+        ".db": PostgreSQLLoader,
     }
 
     @classmethod
@@ -34,37 +42,27 @@ class HistorianLoader:
         loader = cls.SUPPORTED_FORMATS.get(extension)
 
         if loader is None:
-            raise ValueError(
-                f"Unsupported file format: {extension}"
-            )
+            raise ValueError(f"Unsupported file format: {extension}")
+        
+        if loader is PostgreSQLLoader:
+            df = loader.read(database_conf, table="alarms_table")
 
-        df = loader.read(contents)
+        else:
+            df = loader.read(contents)
 
         if not isinstance(df, pd.DataFrame):
-            raise ValueError(
-                "File loader did not return a DataFrame."
-            )
+            raise ValueError("File loader did not return a DataFrame.")
 
         if df.empty:
-            raise ValueError(
-                "Uploaded historian file contains no records."
-            )
+            raise ValueError("Uploaded historian file contains no records.")
 
         df = df.copy()
-        df.columns = [
-            str(column).strip()
-            for column in df.columns
-        ]
+        df.columns = [str(column).strip() for column in df.columns]
 
         if df.columns.duplicated().any():
-            raise ValueError(
-                "Uploaded file contains duplicate column names."
-            )
+            raise ValueError("Uploaded file contains duplicate column names.")
 
-        column_names = {
-            column.casefold()
-            for column in df.columns
-        }
+        column_names = {column.casefold() for column in df.columns}
 
         required = SOEParser.REQUIRED_COLUMNS
 

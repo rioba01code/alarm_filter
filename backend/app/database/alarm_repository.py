@@ -15,15 +15,16 @@ class AlarmRepository:
 
                 alarm = Alarm(
                     timestamp=row.get("Timestamp", ""),
-                    station=row.get("Station", ""),
-                    feeder=row.get("Feeder", ""),
-                    device=row.get("Device", ""),
-                    alarm=row.get("Alarm", ""),
-                    severity=row.get("Severity", ""),
-                    priority=row.get("Priority", ""),
-                    category=row.get("Category", ""),
-                    assigned_team=row.get("Assigned Team", ""),
-                    status=row.get("Status", "Open"),
+                    info=row.get("info", ""),
+                    # station=row.get("Station", ""),
+                    # feeder=row.get("Feeder", ""),
+                    # device=row.get("Device", ""),
+                    # alarm=row.get("Alarm", ""),
+                    # severity=row.get("Severity", ""),
+                    # priority=row.get("Priority", ""),
+                    # category=row.get("Category", ""),
+                    # assigned_team=row.get("Assigned Team", ""),
+                    # status=row.get("Status", "Open"),
                 )
 
                 db.add(alarm)
@@ -63,15 +64,17 @@ class AlarmRepository:
                 filtered_alarm = Alarm(
                     staging_id=record.id,
                     timestamp=record.timestamp,
-                    station=record.station,
-                    feeder=record.feeder,
-                    device=record.device,
-                    alarm=record.alarm,
-                    severity=record.severity,
-                    priority=record.priority,
-                    category=record.category,
-                    assigned_team=record.assigned_team,
-                    status=record.status,
+                    info=record.info,
+                    # timestamp=record.timestamp,
+                    # station=record.station,
+                    # feeder=record.feeder,
+                    # device=record.device,
+                    # alarm=record.alarm,
+                    # severity=record.severity,
+                    # priority=record.priority,
+                    # category=record.category,
+                    # assigned_team=record.assigned_team,
+                    # status=record.status,
                 )
                 db.add(filtered_alarm)
 

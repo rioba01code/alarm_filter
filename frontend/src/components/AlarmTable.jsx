@@ -214,6 +214,10 @@ export default function AlarmTable({ filters }) {
   );
 }
 
+
+
+// below code commented out in favour of above since it causes dashboard page to hang with alarms table empty.
+
 // import { useMemo, useState } from 'react';
 // import AlarmTable from "../components/AlarmTable";
 // import { useDashboard } from '../context/DashboardContext';
