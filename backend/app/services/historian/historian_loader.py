@@ -53,7 +53,8 @@ class HistorianLoader:
                 contents if isinstance(contents, str) and contents else database_conf
             )
             target_table = os.getenv("HISTORIAN_TABLE", "alarms")
-            df = loader.read(db_url, table=target_table)
+            only_pending = filename == "live_pending.db"
+            df = loader.read(db_url, table=target_table, only_pending=only_pending)
 
             # map staging table columns (timestamp, info)
             rename_map = {}

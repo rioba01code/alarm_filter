@@ -1,47 +1,99 @@
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { getLatestDashboard } from '../api/alarmApi';
 
 const DashboardContext = createContext();
 
+const SYNC_INTERVAL_MS = 3000;
+
 export function DashboardProvider({ children }) {
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-    const [dashboard, setDashboard] = useState(null);
+  const lastSignatureRef = useRef(null);
 
-    const [loading, setLoading] = useState(false);
+  const updateDashboard = useCallback((data) => {
+    setDashboard(data);
+    if (data) {
+      lastSignatureRef.current = JSON.stringify(data);
+    }
+  }, []);
 
-    const [error, setError] = useState(null);
+  const fetchLatestDashboard = useCallback(async (isInitial = false) => {
+    if (isInitial) {
+      setLoading(true);
+    }
 
-    return (
+    try {
+      const latestData = await getLatestDashboard();
 
-        <DashboardContext.Provider
+      if (latestData) {
+        const nextSignature = JSON.stringify(latestData);
+        if (nextSignature !== lastSignatureRef.current) {
+          lastSignatureRef.current = nextSignature;
+          setDashboard(latestData);
+        }
+      }
 
-            value={{
+      setError(null);
+    } catch (err) {
+      if (isInitial) {
+        setError(err.message || 'Unable to connect to SCADA backend.');
+      }
+    } finally {
+      if (isInitial) {
+        setLoading(false);
+      }
+    }
+  }, []);
 
-                dashboard,
+  useEffect(() => {
+    let isMounted = true;
 
-                setDashboard,
+    const runInitialFetch = async () => {
+      if (isMounted) {
+        await fetchLatestDashboard(true);
+      }
+    };
 
-                loading,
+    runInitialFetch();
 
-                setLoading,
+    const intervalId = setInterval(() => {
+      if (isMounted) {
+        fetchLatestDashboard(false);
+      }
+    }, SYNC_INTERVAL_MS);
 
-                error,
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+    };
+  }, [fetchLatestDashboard]);
 
-                setError
-
-            }}
-
-        >
-
-            {children}
-
-        </DashboardContext.Provider>
-
-    );
-
+  return (
+    <DashboardContext.Provider
+      value={{
+        dashboard,
+        loading,
+        error,
+        setLoading,
+        setError,
+        updateDashboard,
+        refreshDashboard: () => fetchLatestDashboard(true),
+      }}
+    >
+      {children}
+    </DashboardContext.Provider>
+  );
 }
 
 export function useDashboard() {
-
-    return useContext(DashboardContext);
-
+  return useContext(DashboardContext);
 }

@@ -1,10 +1,13 @@
-
 import os
 import secrets
 import math
 from uuid import uuid4
 from collections.abc import Mapping
 from numbers import Real
+import asyncio
+import pandas as pd
+from app.database.connection import SessionLocal
+from app.models.alarm import Alarm
 
 from fastapi import (
     APIRouter,
@@ -20,7 +23,7 @@ from app.services.historian.historian_loader import HistorianLoader
 from app.services.alarm_processor import AlarmProcessor
 from app.services.notification_service import NotificationService
 from app.database.engineer_repository import EngineerRepository
-
+from app.services.dashboard_cache import get_cached_dashboard, set_cached_dashboard
 
 router = APIRouter()
 processor = AlarmProcessor()
@@ -29,6 +32,7 @@ processor = AlarmProcessor()
 # ---------------------------------------------------------
 # ADMIN AUTHENTICATION
 # ---------------------------------------------------------
+
 
 def require_admin(x_admin_token: str) -> None:
     """Validate the administrator token used by protected endpoints."""
@@ -51,6 +55,7 @@ def require_admin(x_admin_token: str) -> None:
 # ---------------------------------------------------------
 # ENGINEER VALIDATION AND SERIALIZATION
 # ---------------------------------------------------------
+
 
 def serialize_engineer(engineer):
     return {
@@ -105,9 +110,7 @@ def validate_stations(stations):
 
         station = station.strip()
 
-        if station.casefold() not in {
-            item.casefold() for item in cleaned
-        }:
+        if station.casefold() not in {item.casefold() for item in cleaned}:
             cleaned.append(station)
 
     return cleaned
@@ -155,16 +158,14 @@ def validate_engineer_fields(data, allowed_fields):
 # JSON-SAFE DASHBOARD CONVERSION
 # ---------------------------------------------------------
 
+
 def make_json_safe(value):
     """
     Recursively convert dashboard data into JSON-compatible values.
     """
 
     if isinstance(value, Mapping):
-        return {
-            str(key): make_json_safe(item)
-            for key, item in value.items()
-        }
+        return {str(key): make_json_safe(item) for key, item in value.items()}
 
     if isinstance(value, (list, tuple)):
         return [make_json_safe(item) for item in value]
@@ -186,6 +187,7 @@ def make_json_safe(value):
 # ADMIN ENGINEER MANAGEMENT
 # ---------------------------------------------------------
 
+
 @router.get("/admin/engineers")
 async def list_engineers(
     x_admin_token: str = Header(
@@ -202,10 +204,7 @@ async def list_engineers(
     return {
         "success": True,
         "count": len(engineers),
-        "engineers": [
-            serialize_engineer(engineer)
-            for engineer in engineers
-        ],
+        "engineers": [serialize_engineer(engineer) for engineer in engineers],
     }
 
 
@@ -375,9 +374,7 @@ async def update_engineer_status(
     return {
         "success": True,
         "message": (
-            "Engineer activated."
-            if engineer.active
-            else "Engineer deactivated."
+            "Engineer activated." if engineer.active else "Engineer deactivated."
         ),
         "engineer": serialize_engineer(engineer),
     }
@@ -386,6 +383,7 @@ async def update_engineer_status(
 # ---------------------------------------------------------
 # SCADA ALARM UPLOAD
 # ---------------------------------------------------------
+
 
 @router.post("/alarms/upload")
 async def upload_alarm(
@@ -450,8 +448,139 @@ async def upload_alarm(
 
 
 # ---------------------------------------------------------
+# LATEST PROCESSED SCADA ALARMS (LIVE DB)
+# ---------------------------------------------------------
+
+
+def _build_latest_dashboard(limit: int = 1000):
+    """Fetch recent alarms from PostgreSQL and run the analytics pipeline."""
+    db = SessionLocal()
+    try:
+        rows = db.query(Alarm).order_by(Alarm.id.desc()).limit(limit).all()
+    finally:
+        db.close()
+
+    if not rows:
+        return None
+
+    # Reverse to chronological order for trend & flood detection
+    rows.reverse()
+
+    df = pd.DataFrame(
+        [
+            {
+                "Timestamp": row.timestamp or "",
+                "info": row.info or "",
+                "Station": row.station or "",
+                "Feeder": row.feeder or "",
+                "Device": row.device or "",
+                "Alarm": row.alarm or "",
+                "Severity": row.severity or "",
+                "Priority": row.priority or "",
+                "Category": row.category or "",
+                "Assigned Team": row.assigned_team or "",
+                "Status": row.status or "Open",
+            }
+            for row in rows
+        ]
+    )
+
+    return processor.process(df)
+
+
+# async def get_latest_alarms(
+#     limit: int = Query(
+#         default=1000,
+#         ge=1,
+#         le=10000,
+#         description="Maximum number of recent alarm records to process.",
+#     ),
+#     include_alarms: bool = Query(
+#         default=True,
+#         description="Include all processed alarm records in the response.",
+#     ),
+#     include_details: bool = Query(
+#         default=True,
+#         description="Include detailed alarmTable and correlation records.",
+#     ),
+# ):
+#     """Retrieve and analyze the latest SCADA alarms ingested into PostgreSQL."""
+#     try:
+#         dashboard = await asyncio.to_thread(_build_latest_dashboard, limit)
+#     except Exception as exc:
+#         raise HTTPException(
+#             status_code=500,
+#             detail=f"Failed to build dashboard from database: {exc}",
+#         ) from exc
+
+#     if dashboard is None:
+#         return {
+#             "success": False,
+#             "dashboard": None,
+#             "message": "No alarm records found in database.",
+#         }
+
+#     response_dashboard = dict(dashboard)
+
+#     if not include_alarms:
+#         response_dashboard.pop("alarms", None)
+
+#     if not include_details:
+#         response_dashboard.pop("alarmTable", None)
+#         response_dashboard.pop("correlations", None)
+
+#     return {
+#         "success": True,
+#         "dashboard": make_json_safe(response_dashboard),
+#     }
+
+
+@router.get("/alarms/latest")
+async def get_latest_alarms(
+    client_version: int = Query(
+        default=-1,
+        description="Pass the last received version to skip unchanged payloads.",
+    ),
+    include_alarms: bool = Query(default=True),
+    include_details: bool = Query(default=True),
+):
+    """Serve pre-computed dashboard results from memory without re-running analytics."""
+    cached, version = get_cached_dashboard()
+
+    # Fallback on cold start before background worker finishes warming up
+    if cached is None:
+        raw_dash = await asyncio.to_thread(_build_latest_dashboard, 1000)
+        if raw_dash is None:
+            return {"success": False, "dashboard": None, "version": 0}
+        cached = make_json_safe(raw_dash)
+        set_cached_dashboard(cached)
+        _, version = get_cached_dashboard()
+
+    # If frontend already has this exact version, return a tiny 40-byte response
+    if client_version == version:
+        return {"success": True, "unchanged": True, "version": version}
+
+    response_dashboard = dict(cached)
+
+    if not include_alarms:
+        response_dashboard.pop("alarms", None)
+
+    if not include_details:
+        response_dashboard.pop("alarmTable", None)
+        response_dashboard.pop("correlations", None)
+
+    return {
+        "success": True,
+        "unchanged": False,
+        "version": version,
+        "dashboard": response_dashboard,
+    }
+
+
+# ---------------------------------------------------------
 # ADMIN TEST EMAIL
 # ---------------------------------------------------------
+
 
 @router.post("/notifications/test-email")
 async def test_email_notification(
